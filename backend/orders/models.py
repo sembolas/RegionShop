@@ -1,8 +1,57 @@
 from django.db import models
+from django.db.models import Count, Q, Sum, F, Value
+from django.db.models.functions import Coalesce
 from django.utils.translation import gettext_lazy as _
+from django.utils.timezone import now
 from django.core.validators import MinValueValidator
 from django.conf import settings
+from datetime import timedelta
 import uuid
+
+
+class CartQuerySet(models.QuerySet):
+    """
+    Набор запросов корзин.
+    """
+
+    def active(self):
+        """Активные корзины."""
+        return self.filter(is_active=True)
+
+    def for_user(self, user):
+        """Корзины конкретного пользователя."""
+        return self.filter(user=user)
+
+    def active_for_user(self, user):
+        """Активная корзина пользователя (обычно одна)."""
+        return self.active().filter(user=user)
+
+    def with_items(self):
+        """Загружает позиции и товары одним запросом."""
+        return self.prefetch_related('items__product')
+
+    def with_totals(self):
+        """Считает количество позиций и общее число товаров."""
+        return self.annotate(
+            positions_count=Count('items', distinct=True),
+            items_quantity=Sum('items__quantity'),
+        )
+
+    def empty(self):
+        """Пустые корзины."""
+        return self.annotate(
+            positions_count=Count('items')
+        ).filter(positions_count=0)
+
+    def abandoned(self, days=7):
+        """Активные корзины без изменений последние N дней."""
+        boundary = now() - timedelta(days=days)
+        return self.active().filter(updated_at__lt=boundary)
+
+    def stale(self, days=30):
+        """Неактивные корзины старше N дней (кандидаты на удаление)."""
+        boundary = now() - timedelta(days=days)
+        return self.filter(is_active=False, updated_at__lt=boundary)
 
 
 class Cart(models.Model):
@@ -10,6 +59,8 @@ class Cart(models.Model):
     Корзина покупок пользователя.
     Временное хранилище товаров перед оформлением заказа.
     """
+    
+    objects = CartQuerySet.as_manager()
     
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -119,10 +170,50 @@ class Cart(models.Model):
         other_cart.save()
 
 
+class CartItemQuerySet(models.QuerySet):
+    """
+    Набор запросов позиций корзины.
+    """
+
+    def for_product(self, product):
+        """Позиции с конкретным товаром."""
+        return self.filter(product=product)
+
+    def available(self):
+        """
+        Позиции, товар которых активен и доступен для заказа.
+        Проверка остатка по конкретной позиции выполняется в Python
+        (свойство CartItem.is_available), здесь фильтруем по товару.
+        """
+        return self.filter(
+            product__is_active=True,
+            product__status__in=[
+                'available',
+                'limited',
+            ]
+        )
+
+    def with_product(self):
+        """Загружает информацию о товаре одним запросом."""
+        return self.select_related('product')
+
+    def total_value(self):
+        """
+        Суммарная стоимость позиций выборки.
+        Считается в БД как quantity * price.
+        """
+        result = self.aggregate(
+            total=Sum(F('quantity') * Coalesce(F('price'), Value(0)))
+        )
+        return result['total'] or 0
+
+
 class CartItem(models.Model):
     """
     Позиция в корзине покупок.
     """
+    
+    objects = CartItemQuerySet.as_manager()
     
     cart = models.ForeignKey(
         Cart,
@@ -193,10 +284,111 @@ class CartItem(models.Model):
         return self.product.is_available and self.product.current_stock >= self.quantity
 
 
+class OrderQuerySet(models.QuerySet):
+    """
+    Набор запросов заказов.
+    """
+
+    def for_user(self, user):
+        """Заказы конкретного пользователя."""
+        return self.filter(user=user)
+
+    def with_details(self):
+        """Загружает позиции, товары и историю статусов."""
+        return self.select_related('user').prefetch_related(
+            'items__product', 'status_history'
+        )
+
+    def with_totals(self):
+        """Считает количество позиций и общее число товаров."""
+        return self.annotate(
+            positions_count=Count('items', distinct=True),
+            items_quantity=Sum('items__quantity'),
+        )
+
+    def statuses(self, *statuses):
+        """Заказы в перечисленных статусах."""
+        return self.filter(status__in=statuses)
+
+    def new(self):
+        """Новые заказы."""
+        return self.statuses(Order.Status.NEW)
+
+    def in_progress(self):
+        """Заказы в работе (не завершённые)."""
+        return self.exclude(
+            status__in=[
+                Order.Status.DELIVERED,
+                Order.Status.CANCELLED,
+                Order.Status.RETURNED,
+            ]
+        )
+
+    def completed(self):
+        """Доставленные заказы."""
+        return self.statuses(Order.Status.DELIVERED)
+
+    def cancelled(self):
+        """Отменённые и возвращённые заказы."""
+        return self.statuses(
+            Order.Status.CANCELLED, Order.Status.RETURNED
+        )
+
+    def paid(self):
+        """Оплаченные заказы."""
+        return self.filter(payment_status=Order.PaymentStatus.PAID)
+
+    def unpaid(self):
+        """Неоплаченные заказы."""
+        return self.exclude(payment_status=Order.PaymentStatus.PAID)
+
+    def urgent(self):
+        """Срочные заказы."""
+        return self.filter(is_urgent=True)
+
+    def needs_onec_sync(self):
+        """Заказы, ожидающие выгрузки в 1С."""
+        return self.filter(onec_sync_status='pending')
+
+    def onec_sync_failed(self):
+        """Заказы с ошибкой синхронизации."""
+        return self.filter(onec_sync_status='failed')
+
+    def created_between(self, start, end):
+        """Заказы, созданные в диапазоне дат."""
+        return self.filter(created_at__date__gte=start, created_at__date__lte=end)
+
+    def created_today(self):
+        """Заказы за сегодня."""
+        today = now().date()
+        return self.filter(created_at__date=today)
+
+    def search(self, query):
+        """Поиск по номеру, клиенту и контактным данным."""
+        query = (query or '').strip()
+        if not query:
+            return self.none()
+
+        return self.filter(
+            Q(order_number__icontains=query)
+            | Q(user__email__icontains=query)
+            | Q(contact_person__icontains=query)
+            | Q(phone__icontains=query)
+            | Q(email__icontains=query)
+        ).distinct()
+
+    def total_revenue(self):
+        """Суммарная выручка по выборке (итоговые суммы)."""
+        result = self.aggregate(total=Sum('final_amount'))
+        return result['total'] or 0
+
+
 class Order(models.Model):
     """
     Заказ клиента.
     """
+    
+    objects = OrderQuerySet.as_manager()
     
     class Status(models.TextChoices):
         NEW = 'new', _('Новый')
@@ -531,11 +723,47 @@ class Order(models.Model):
         return self
 
 
+class OrderItemQuerySet(models.QuerySet):
+    """
+    Набор запросов позиций заказа.
+    """
+
+    def for_product(self, product):
+        """Позиции с конкретным товаром."""
+        return self.filter(product=product)
+
+    def for_order(self, order):
+        """Позиции конкретного заказа."""
+        return self.filter(order=order)
+
+    def with_price_difference(self):
+        """Аннотирует разницу цен корзины и заказа."""
+        return self.annotate(
+            price_diff=Coalesce(F('price') - F('cart_item_price'), Value(0))
+        )
+
+    def with_product_details(self):
+        """Загружает информацию о товарах."""
+        return self.select_related('product')
+
+    def total_value(self):
+        """
+        Суммарная стоимость позиций выборки.
+        Считается в БД как quantity * price.
+        """
+        result = self.aggregate(
+            total=Sum(F('quantity') * F('price'))
+        )
+        return result['total'] or 0
+
+
 class OrderItem(models.Model):
     """
     Позиция в заказе.
     Сохраняет информацию о товаре на момент оформления заказа.
     """
+    
+    objects = OrderItemQuerySet.as_manager()
     
     order = models.ForeignKey(
         Order,
@@ -621,10 +849,39 @@ class OrderItem(models.Model):
         return bool(self.cart_item_price and self.price != self.cart_item_price)
 
 
+class OrderStatusHistoryQuerySet(models.QuerySet):
+    """
+    Набор запросов истории статусов заказов.
+    """
+
+    def for_order(self, order):
+        """Изменения конкретного заказа."""
+        return self.filter(order=order)
+
+    def by_status(self, status):
+        """Изменения на указанный статус."""
+        return self.filter(new_status=status)
+
+    def by_user(self, user):
+        """Изменения, выполненные пользователем."""
+        return self.filter(changed_by=user)
+
+    def with_order_details(self):
+        """Загружает информацию о заказе."""
+        return self.select_related('order', 'changed_by')
+
+    def recent(self, hours=24):
+        """Записи за последние N часов."""
+        boundary = now() - timedelta(hours=hours)
+        return self.filter(changed_at__gte=boundary)
+
+
 class OrderStatusHistory(models.Model):
     """
     История изменения статусов заказа.
     """
+    
+    objects = OrderStatusHistoryQuerySet.as_manager()
     
     order = models.ForeignKey(
         Order,

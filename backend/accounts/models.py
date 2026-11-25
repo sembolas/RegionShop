@@ -1,8 +1,95 @@
 from django.db import models
-from django.contrib.auth.models import AbstractUser
+from django.db.models import Q
+from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.core.validators import RegexValidator
 from django.utils.translation import gettext_lazy as _
 import uuid
+
+
+class UserQuerySet(models.QuerySet):
+    """
+    Набор запросов пользователя с типовыми фильтрами.
+    """
+
+    def clients(self):
+        """Только клиенты."""
+        return self.filter(role=User.Role.CLIENT)
+
+    def managers(self):
+        """Только менеджеры."""
+        return self.filter(role=User.Role.MANAGER)
+
+    def administrators(self):
+        """Только администраторы."""
+        return self.filter(role=User.Role.ADMIN)
+
+    def staff(self):
+        """Пользователи с доступом в админку."""
+        return self.filter(is_staff=True)
+
+    def active(self):
+        """Активные пользователи."""
+        return self.filter(is_active=True)
+
+    def verified(self):
+        """Подтверждённые пользователи."""
+        return self.filter(is_verified=True)
+
+    def with_profiles(self):
+        """Ждём связанные профили одним запросом."""
+        return self.select_related('client_profile', 'manager_profile')
+
+    def search(self, query):
+        """Поиск по email, ФИО и телефону."""
+        query = (query or '').strip()
+        if not query:
+            return self.none()
+
+        return self.filter(
+            Q(email__icontains=query)
+            | Q(first_name__icontains=query)
+            | Q(last_name__icontains=query)
+            | Q(phone__icontains=query)
+        )
+
+
+class UserManager(BaseUserManager.from_queryset(UserQuerySet)):
+    """
+    Менеджер пользователя. Авторизация по email, поэтому username
+    проставляется автоматически из email.
+    """
+
+    use_in_migrations = True
+
+    def _create_user(self, email, password, **extra_fields):
+        if not email:
+            raise ValueError(_('Email обязателен для создания пользователя'))
+
+        email = self.normalize_email(email)
+        extra_fields.setdefault('username', email)
+
+        user = self.model(email=email, **extra_fields)
+        user.set_password(password)
+        user.save(using=self._db)
+        return user
+
+    def create_user(self, email, password=None, **extra_fields):
+        """Создание обычного пользователя (по умолчанию — клиент)."""
+        extra_fields.setdefault('role', User.Role.CLIENT)
+        extra_fields['is_staff'] = False
+        extra_fields['is_superuser'] = False
+        return self._create_user(email, password, **extra_fields)
+
+    def create_superuser(self, email, password=None, **extra_fields):
+        """Создание администратора."""
+        extra_fields.setdefault('role', User.Role.ADMIN)
+
+        if extra_fields.get('role') != User.Role.ADMIN:
+            raise ValueError(
+                _('Суперпользователь должен иметь роль «Администратор»')
+            )
+
+        return self._create_user(email, password, **extra_fields)
 
 
 class User(AbstractUser):
@@ -10,6 +97,8 @@ class User(AbstractUser):
     Кастомная модель пользователя с расширенными полями и ролями.
     Заменяет стандартную модель Django User.
     """
+    
+    objects = UserManager()
     
     class Role(models.TextChoices):
         CLIENT = 'client', _('Клиент')
@@ -95,11 +184,55 @@ class User(AbstractUser):
         return f"{self.get_full_name() or self.email} ({self.get_role_display()})"
 
 
+class ClientProfileQuerySet(models.QuerySet):
+    """
+    Набор запросов профиля клиента.
+    """
+
+    def active(self):
+        """Активные клиенты."""
+        return self.filter(is_active_client=True)
+
+    def linked_to_onec(self):
+        """Профили, привязанные к контрагенту в 1С."""
+        return self.filter(
+            onec_ref_key__isnull=False,
+            onec_sync_status='synced'
+        )
+
+    def not_linked(self):
+        """Профили без привязки к 1С."""
+        return self.filter(onec_ref_key__isnull=True)
+
+    def needs_sync(self):
+        """Профили, ожидающие синхронизации или с ошибкой."""
+        return self.filter(onec_sync_status__in=['pending', 'failed'])
+
+    def with_user(self):
+        """Ждём пользователя одним запросом."""
+        return self.select_related('user')
+
+    def search(self, query):
+        """Поиск по компании, ИНН и контактному лицу."""
+        query = (query or '').strip()
+        if not query:
+            return self.none()
+
+        return self.filter(
+            Q(company_name__icontains=query)
+            | Q(inn__icontains=query)
+            | Q(contact_person__icontains=query)
+            | Q(user__email__icontains=query)
+        )
+
+
 class ClientProfile(models.Model):
     """
     Расширенный профиль для клиентов компании.
     Содержит бизнес-информацию для интеграции с 1С.
     """
+    
+    objects = ClientProfileQuerySet.as_manager()
     
     user = models.OneToOneField(
         User,
@@ -240,10 +373,45 @@ class ClientProfile(models.Model):
         return self.company_name or f"Клиент #{self.user.id}"
 
 
+class ManagerProfileQuerySet(models.QuerySet):
+    """
+    Набор запросов профиля менеджера.
+    """
+
+    def can_manage_orders(self):
+        """Менеджеры с разрешением на управление заказами."""
+        return self.filter(can_manage_orders=True)
+
+    def can_manage_catalog(self):
+        return self.filter(can_manage_catalog=True)
+
+    def can_manage_clients(self):
+        return self.filter(can_manage_clients=True)
+
+    def with_user(self):
+        """Загружает пользователя одним запросом."""
+        return self.select_related('user')
+
+    def search(self, query):
+        """Поиск по отделу, должности и телефону."""
+        query = (query or '').strip()
+        if not query:
+            return self.none()
+
+        return self.filter(
+            Q(department__icontains=query)
+            | Q(position__icontains=query)
+            | Q(work_phone__icontains=query)
+            | Q(user__email__icontains=query)
+        )
+
+
 class ManagerProfile(models.Model):
     """
     Профиль менеджера для дополнительной информации.
     """
+    
+    objects = ManagerProfileQuerySet.as_manager()
     
     user = models.OneToOneField(
         User,

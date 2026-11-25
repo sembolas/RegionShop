@@ -1,8 +1,46 @@
 from django.db import models
+from django.db.models import Count, F, OuterRef, Q, Subquery, Sum, Value
+from django.db.models.functions import Coalesce
 from django.utils.translation import gettext_lazy as _
+from django.utils.timezone import now
 from django.core.validators import MinValueValidator, MaxValueValidator
 from django.utils.text import slugify
 import uuid
+
+# Порог «ограниченного количества» товара
+LOW_STOCK_THRESHOLD = 10
+
+
+class CategoryQuerySet(models.QuerySet):
+    """
+    Набор запросов категорий.
+    """
+
+    def active(self):
+        """Только активные категории."""
+        return self.filter(is_active=True)
+
+    def roots(self):
+        """Корневые категории (без родителя)."""
+        return self.filter(parent__isnull=True)
+
+    def with_products_count(self):
+        """Считаем количество товаров одной выборкой."""
+        return self.annotate(
+            products_total=Count('products', distinct=True)
+        )
+
+    def search(self, query):
+        """Поиск по названию, описанию и коду 1С."""
+        query = (query or '').strip()
+        if not query:
+            return self.none()
+
+        return self.filter(
+            Q(name__icontains=query)
+            | Q(description__icontains=query)
+            | Q(onec_code__icontains=query)
+        )
 
 
 class Category(models.Model):
@@ -10,6 +48,8 @@ class Category(models.Model):
     Категория товаров для каталога.
     Может быть синхронизирована с категориями из 1С.
     """
+    
+    objects = CategoryQuerySet.as_manager()
     
     name = models.CharField(
         _('Название категории'),
@@ -94,6 +134,8 @@ class Category(models.Model):
             models.Index(fields=['parent']),
             models.Index(fields=['is_active']),
             models.Index(fields=['onec_ref_key']),
+            # Составной индекс для сортировки каталога: active + order
+            models.Index(fields=['is_active', 'order'], name='catalog_cat_active_order'),
         ]
     
     def __str__(self):
@@ -144,11 +186,135 @@ class Category(models.Model):
         return Product.objects.filter(categories__id__in=category_ids, is_active=True)
 
 
+class ProductQuerySet(models.QuerySet):
+    """
+    Набор запросов товаров.
+    Методы with_* добавляют аннотации, чтобы избежать N+1 при выводе списка.
+    """
+
+    def active(self):
+        """Товары, отображаемые в каталоге."""
+        return self.filter(is_active=True)
+
+    def featured(self):
+        """Рекомендуемые товары."""
+        return self.filter(is_featured=True)
+
+    def with_total_stock(self):
+        """Суммарный остаток по всем активным складам."""
+        return self.annotate(
+            total_stock=Coalesce(
+                Sum(
+                    'stock_entries__quantity',
+                    filter=Q(stock_entries__is_active=True),
+                ),
+                Value(0),
+            )
+        )
+
+    def with_reserved_stock(self):
+        """Суммарный резерв по всем активным складам."""
+        return self.annotate(
+            total_reserved=Coalesce(
+                Sum(
+                    'stock_entries__reserved_quantity',
+                    filter=Q(stock_entries__is_active=True),
+                ),
+                Value(0),
+            )
+        )
+
+    def with_current_price(self):
+        """Актуальная цена последней активной записи Price."""
+        latest_price = Price.objects.filter(
+            product=OuterRef('pk'),
+            is_active=True,
+        ).order_by('-created_at')
+
+        return self.annotate(
+            current_price_value=Subquery(latest_price.values('value')[:1])
+        )
+
+    def with_related(self):
+        """Загружает категории, цены и остатки за минимальное число запросов."""
+        return (
+            self.with_total_stock()
+            .with_current_price()
+            .prefetch_related('categories')
+        )
+
+    def in_stock(self):
+        """Товары с положительным остатком."""
+        return self.with_total_stock().filter(total_stock__gt=0)
+
+    def available(self):
+        """Товары, доступные для заказа."""
+        return (
+            self.active()
+            .filter(
+                status__in=[
+                    Product.Status.AVAILABLE,
+                    Product.Status.LIMITED,
+                ]
+            )
+            .in_stock()
+            .distinct()
+        )
+
+    def by_category(self, category):
+        """
+        Фильтр по категории: объект Category, её id или slug.
+        """
+        if isinstance(category, Category):
+            return self.filter(categories=category)
+
+        lookup = str(category)
+        if lookup.isdigit():
+            return self.filter(categories__id=int(lookup))
+
+        return self.filter(categories__slug=lookup)
+
+    def by_price_range(self, min_value=None, max_value=None):
+        """Фильтр по диапазону активных цен."""
+        queryset = self.filter(prices__is_active=True)
+
+        if min_value is not None:
+            queryset = queryset.filter(prices__value__gte=min_value)
+        if max_value is not None:
+            queryset = queryset.filter(prices__value__lte=max_value)
+
+        return queryset.distinct()
+
+    def search(self, query):
+        """Поиск по названию, артикулу, описанию и производителю."""
+        query = (query or '').strip()
+        if not query:
+            return self.none()
+
+        return self.filter(
+            Q(name__icontains=query)
+            | Q(article__icontains=query)
+            | Q(description__icontains=query)
+            | Q(short_description__icontains=query)
+            | Q(manufacturer__icontains=query)
+        ).distinct()
+
+    def cheapest_first(self):
+        """Сортировка по возрастанию актуальной цены."""
+        return self.with_current_price().order_by('current_price_value')
+
+    def most_expensive_first(self):
+        """Сортировка по убыванию актуальной цены."""
+        return self.with_current_price().order_by('-current_price_value')
+
+
 class Product(models.Model):
     """
     Товар в каталоге.
     Основная модель для хранения информации о товарах.
     """
+    
+    objects = ProductQuerySet.as_manager()
     
     class Status(models.TextChoices):
         AVAILABLE = 'available', _('В наличии')
@@ -316,6 +482,15 @@ class Product(models.Model):
             models.Index(fields=['is_featured']),
             models.Index(fields=['status']),
             models.Index(fields=['created_at']),
+            # Составные индексы для частых запросов
+            models.Index(
+                fields=['is_active', 'status'],
+                name='catalog_prod_active_status',
+            ),
+            models.Index(
+                fields=['is_featured', 'is_active', 'created_at'],
+                name='catalog_prod_featured_active_created',
+            ),
         ]
     
     def __str__(self):
@@ -416,11 +591,47 @@ class ProductImage(models.Model):
         return f"Изображение для {self.product.name}"
 
 
+class PriceQuerySet(models.QuerySet):
+    """
+    Набор запросов цен.
+    """
+
+    def active(self):
+        """Действующие цены."""
+        return self.filter(is_active=True)
+
+    def current(self):
+        """Цены, актуальные на текущий момент."""
+        return self.active().filter(
+            Q(valid_to__isnull=True) | Q(valid_to__gte=now())
+        )
+
+    def of_type(self, price_type):
+        """Цены указанного типа."""
+        return self.filter(price_type=price_type)
+
+    def retail(self):
+        """Розничные цены."""
+        return self.of_type('retail')
+
+    def with_discount(self):
+        """Цены со скидкой (указана старая цена выше текущей)."""
+        return self.active().filter(
+            old_value__isnull=False, old_value__gt=F('value')
+        )
+
+    def for_product(self, product):
+        """Цены конкретного товара."""
+        return self.filter(product=product)
+
+
 class Price(models.Model):
     """
     Цена товара.
     Хранит историю изменения цен.
     """
+    
+    objects = PriceQuerySet.as_manager()
     
     product = models.ForeignKey(
         Product,
@@ -513,6 +724,11 @@ class Price(models.Model):
             models.Index(fields=['price_type']),
             models.Index(fields=['valid_from', 'valid_to']),
             models.Index(fields=['is_active']),
+            # Составной индекс для подзапроса актуальной цены
+            models.Index(
+                fields=['product', 'is_active', '-created_at'],
+                name='catalog_price_product_active_created',
+            ),
         ]
     
     def __str__(self):
@@ -541,11 +757,67 @@ class Price(models.Model):
         return True
 
 
+class StockQuerySet(models.QuerySet):
+    """
+    Набор запросов складских остатков.
+    """
+
+    def active(self):
+        """Активные записи остатков."""
+        return self.filter(is_active=True)
+
+    def with_availability(self):
+        """Аннотирует свободное количество (остаток минус резерв)."""
+        return self.annotate(
+            available=F('quantity') - F('reserved_quantity')
+        )
+
+    def in_warehouse(self, warehouse):
+        """Остатки конкретного склада."""
+        return self.filter(warehouse=warehouse)
+
+    def for_product(self, product):
+        """Остатки конкретного товара."""
+        return self.filter(product=product)
+
+    def available(self):
+        """Записи, где есть свободный товар."""
+        return self.active().with_availability().filter(available__gt=0)
+
+    def low_stock(self, threshold=LOW_STOCK_THRESHOLD):
+        """Записи с низким свободным остатком."""
+        return (
+            self.active()
+            .with_availability()
+            .filter(available__lte=threshold)
+        )
+
+    def out_of_stock(self):
+        """Записи без свободного товара."""
+        return self.active().with_availability().filter(available__lte=0)
+
+    def sync_pending(self):
+        """Записи, которые ещё ни разу не синхронизировались с 1С."""
+        return self.filter(onec_synced_at__isnull=True)
+
+    def total_available(self):
+        """Суммарное свободное количество по выборке."""
+        result = self.active().aggregate(
+            total=Sum(
+                F('quantity') - F('reserved_quantity'),
+                default=0,
+            )
+        )
+        return result['total'] or 0
+
+
 class Stock(models.Model):
     """
     Остатки товаров на складах.
     Синхронизируется с 1С.
     """
+    
+    objects = StockQuerySet.as_manager()
     
     product = models.ForeignKey(
         Product,
