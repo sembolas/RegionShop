@@ -55,7 +55,7 @@ User с ролями# 📋 Задачи разработки для RegionShop
 
 | № | Задача | Файлы | Описание | Статус |
 |---|--------|-------|----------|---------|
-| 3.1 | Сериализаторы для аутентификации | `backend/accounts/serializers.py` | UserSerializer, RegisterSerializer, LoginSerializer | ⬜ |
+| 3.1 | Сериализаторы для аутентификации | `backend/accounts/serializers.py` | UserSerializer, RegisterSerializer, LoginSerializer | ✅ |
 | 3.2 | Views для аутентификации | `backend/accounts/views.py` | RegisterView, LoginView, LogoutView, ProfileView | ⬜ |
 | 3.3 | URL маршруты аутентификации | `backend/accounts/urls.py` | `/api/auth/register/`, `/api/auth/login/`, `/api/auth/me/` и т.д. | ⬜ |
 | 3.4 | JWT настройка | `backend/config/settings.py` | Настроить djangorestframework-simplejwt | ⬜ |
