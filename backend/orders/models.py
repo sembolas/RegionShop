@@ -603,11 +603,13 @@ class Order(models.Model):
         indexes = [
             models.Index(fields=['order_number']),
             models.Index(fields=['user', 'created_at']),
-            models.Index(fields=['status']),
-            models.Index(fields=['payment_status']),
             models.Index(fields=['created_at']),
             models.Index(fields=['onec_ref_key']),
             models.Index(fields=['onec_sync_status']),
+            # Составные индексы: дашборд менеджера и история заказов клиента
+            models.Index(fields=['status', '-created_at'], name='ord_status_created_idx'),
+            models.Index(fields=['payment_status', '-created_at'], name='ord_paystat_created_idx'),
+            models.Index(fields=['user', 'status'], name='ord_user_status_idx'),
         ]
     
     def __str__(self):

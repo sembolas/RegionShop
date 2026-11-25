@@ -366,11 +366,12 @@
 **Индексы:**
 - `orders_order_order_number_id3e0b7f` — UNIQUE
 - `orders_order_user_id_created_at_4e21b5c5` — на `(user_id, created_at)`
-- `orders_order_status_8d0e9e1e` — на `status`
-- `orders_order_payment_status_4e21b5c5` — на `payment_status`
 - `orders_order_created_at_8d0e9e1e` — на `created_at`
 - `orders_order_onec_ref_key_4e21b5c5` — на `onec_ref_key`
 - `orders_order_onec_sync_status_8d0e9e1e` — на `onec_sync_status`
+- **Составной:** `ord_status_created_idx` — на `(status, -created_at)`
+- **Составной:** `ord_paystat_created_idx` — на `(payment_status, -created_at)`
+- **Составной:** `ord_user_status_idx` — на `(user_id, status)`
 
 **Связи:**
 - `N:1` → `accounts_user` (через `user_id`)
@@ -573,6 +574,9 @@ orders_order (1) ──── (N) orders_orderstatushistory
 | `catalog_product` | `prod_active_status` | `(is_active, status)` | Фильтр доступных товаров |
 | `catalog_product` | `prod_feat_act_created` | `(is_featured, is_active, created_at)` | Рекомендуемые |
 | `catalog_price` | `price_prod_active_created` | `(product_id, is_active, -created_at)` | Актуальная цена |
+| `orders_order` | `ord_status_created_idx` | `(status, -created_at)` | Дашборд менеджера: заказы по статусу |
+| `orders_order` | `ord_paystat_created_idx` | `(payment_status, -created_at)` | Отчёты по оплатам |
+| `orders_order` | `ord_user_status_idx` | `(user_id, status)` | История заказов клиента с фильтром |
 
 ---
 
