@@ -135,7 +135,7 @@ class Category(models.Model):
             models.Index(fields=['is_active']),
             models.Index(fields=['onec_ref_key']),
             # Составной индекс для сортировки каталога: active + order
-            models.Index(fields=['is_active', 'order'], name='catalog_cat_active_order'),
+            models.Index(fields=['is_active', 'order'], name='cat_active_order'),
         ]
     
     def __str__(self):
@@ -489,7 +489,7 @@ class Product(models.Model):
             ),
             models.Index(
                 fields=['is_featured', 'is_active', 'created_at'],
-                name='catalog_prod_featured_active_created',
+                name='prod_feat_act_created',
             ),
         ]
     
@@ -727,7 +727,7 @@ class Price(models.Model):
             # Составной индекс для подзапроса актуальной цены
             models.Index(
                 fields=['product', 'is_active', '-created_at'],
-                name='catalog_price_product_active_created',
+                name='price_prod_active_created',
             ),
         ]
     
