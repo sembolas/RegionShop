@@ -16,6 +16,9 @@ django-redis==5.4.0
 requests==2.31.0
 python-dateutil==2.9.0
 
+# WSGI-сервер для production
+gunicorn==21.2.0
+
 # CORS и безопасность
 django-cors-headers==4.3.1
 django-environ==0.11.2

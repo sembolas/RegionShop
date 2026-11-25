@@ -425,16 +425,22 @@ class Order(models.Model):
         # Автоматически генерируем номер заказа
         if not self.order_number:
             import datetime
-            date_prefix = datetime.datetime.now().strftime('%Y%m%d')
-            last_order = Order.objects.filter(order_number__startswith=date_prefix).order_by('order_number').last()
+            from django.db import transaction
             
-            if last_order:
-                last_number = int(last_order.order_number[-4:])
-                new_number = last_number + 1
-            else:
-                new_number = 1
-            
-            self.order_number = f"{date_prefix}{new_number:04d}"
+            with transaction.atomic():
+                date_prefix = datetime.datetime.now().strftime('%Y%m%d')
+                # select_for_update блокирует строки с тем же префиксом
+                last_order = Order.objects.filter(
+                    order_number__startswith=date_prefix
+                ).select_for_update().order_by('-order_number').first()
+                
+                if last_order:
+                    last_number = int(last_order.order_number[-4:])
+                    new_number = last_number + 1
+                else:
+                    new_number = 1
+                
+                self.order_number = f"{date_prefix}{new_number:04d}"
         
         # Автоматически рассчитываем итоговую сумму
         if not self.final_amount:

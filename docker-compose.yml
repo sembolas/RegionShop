@@ -105,7 +105,7 @@ services:
       - ./frontend:/app
       - /app/node_modules
     ports:
-      - "3000:3000"
+      - "5173:5173"
     environment:
       VITE_API_URL: http://localhost:8000/api
     depends_on:
