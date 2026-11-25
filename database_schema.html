@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RegionShop — ER-диаграмма БД</title>
+<style>
+:root {
+  --bg: #0b0e14;
+  --surface: #141820;
+  --border: #222733;
+  --text: #d4d4d8;
+  --dim: #71717a;
+  --blue: #3b82f6;
+  --green: #10b981;
+  --orange: #f59e0b;
+  --yellow: #eab308;
+  --purple: #8b5cf6;
+  --cyan: #06b6d4;
+  --teal: #14b8a6;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family:'Segoe UI',system-ui,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
+.header { padding:20px 28px; background:var(--surface); border-bottom:1px solid var(--border); display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+.header h1 { font-size:20px; background:linear-gradient(135deg,var(--blue),var(--purple)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+.badge { font-size:11px; padding:3px 10px; border-radius:12px; font-weight:600; }
+.badge-blue { background:rgba(59,130,246,.15); color:var(--blue); }
+.badge-green { background:rgba(16,185,129,.15); color:var(--green); }
+.badge-orange { background:rgba(245,158,11,.15); color:var(--orange); }
+.legend { padding:12px 28px; display:flex; gap:18px; flex-wrap:wrap; background:rgba(20,24,32,.6); border-bottom:1px solid var(--border); }
+.legend-item { display:flex; align-items:center; gap:7px; font-size:12px; color:var(--dim); }
+.dot { width:10px; height:10px; border-radius:3px; }
+.module { margin:20px 28px; background:var(--surface); border:1px solid var(--border); border-radius:10px; overflow:hidden; }
+.module-hdr { padding:14px 20px; font-size:15px; font-weight:700; display:flex; align-items:center; gap:10px; }
+.module-accounts .module-hdr { background:rgba(59,130,246,.08); border-left:3px solid var(--blue); color:var(--blue); }
+.module-catalog .module-hdr { background:rgba(16,185,129,.08); border-left:3px solid var(--green); color:var(--green); }
+.module-orders .module-hdr { background:rgba(245,158,11,.08); border-left:3px solid var(--orange); color:var(--orange); }
+.grid { padding:16px; display:grid; grid-template-columns:repeat(auto-fill,minmax(320px,1fr)); gap:14px; }
+.card { background:rgba(11,14,20,.7); border:1px solid var(--border); border-radius:8px; overflow:hidden; transition:all .2s; }
+.card:hover { border-color:var(--blue); transform:translateY(-2px); box-shadow:0 6px 24px rgba(0,0,0,.3); }
+.card-hdr { padding:10px 14px; font-size:12px; font-weight:700; display:flex; align-items:center; gap:8px; border-bottom:1px solid var(--border); }
+.card-hdr .pk { color:var(--yellow); font-weight:900; font-size:9px; }
+.card-body { padding:10px 14px; }
+.field { display:flex; align-items:center; gap:7px; padding:3px 0; font-size:11px; }
+.field .type { font-family:'Consolas',monospace; color:var(--dim); font-size:10px; min-width:80px; }
+.field .name { color:var(--text); font-weight:500; }
+.field .pk { color:var(--yellow); font-weight:700; font-size:9px; }
+.field .fk { color:var(--purple); font-size:9px; }
+.field .unq { color:var(--cyan); font-size:9px; }
+.field .idx { color:var(--teal); font-size:9px; }
+.field .nul { color:var(--orange); font-size:9px; }
+.conn-section { margin:20px 28px; background:var(--surface); border:1px solid var(--border); border-radius:10px; overflow:hidden; }
+.conn-hdr { padding:14px 20px; font-size:15px; font-weight:700; color:var(--purple); border-bottom:1px solid var(--border); }
+.conn-grid { padding:16px; display:grid; grid-template-columns:repeat(auto-fill,minmax(360px,1fr)); gap:10px; }
+.conn { background:rgba(11,14,20,.7); border:1px solid var(--border); border-radius:7px; padding:10px 14px; font-size:11px; display:flex; align-items:center; gap:8px; }
+.conn .tl { font-weight:700; font-size:10px; padding:2px 7px; border-radius:4px; min-width:44px; text-align:center; }
+.conn .tl.o2o { background:rgba(16,185,129,.2); color:var(--green); }
+.conn .tl.o2m { background:rgba(59,130,246,.2); color:var(--blue); }
+.conn .tl.m2m { background:rgba(139,92,246,.2); color:var(--purple); }
+.conn .t { color:var(--text); font-weight:500; }
+.conn .v { color:var(--dim); font-size:10px; }
+.stat-section { margin:20px 28px; background:var(--surface); border:1px solid var(--border); border-radius:10px; overflow:hidden; }
+.stat-hdr { padding:14px 20px; font-size:15px; font-weight:700; color:var(--cyan); border-bottom:1px solid var(--border); }
+.stat-grid { padding:16px; display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:14px; }
+.stat-group { background:rgba(11,14,20,.7); border:1px solid var(--border); border-radius:7px; padding:12px 14px; }
+.stat-group h4 { font-size:11px; color:var(--dim); margin-bottom:8px; font-weight:600; }
+.stat-row { display:flex; align-items:center; gap:7px; padding:2px 0; font-size:11px; }
+.stat-row .code { font-family:'Consolas',monospace; color:var(--cyan); font-size:10px; min-width:110px; }
+.stat-row .label { color:var(--dim); }
+@media (max-width:768px) {
+  .grid, .conn-grid, .stat-grid { grid-template-columns:1fr; }
+  .header { padding:16px; }
+  .module, .conn-section, .stat-section { margin:16px; }
+}
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>📊 RegionShop — ER-диаграмма БД</h1>
+  <span class="badge badge-blue">PostgreSQL 16</span>
+  <span class="badge badge-green">12 таблиц</span>
+  <span class="badge badge-orange">Django 5.0</span>
+</div>
+<div class="legend">
+  <div class="legend-item"><div class="dot" style="background:var(--yellow)"></div> Первичный ключ (PK)</div>
+  <div class="legend-item"><div class="dot" style="background:var(--purple)"></div> Внешний ключ (FK)</div>
+  <div class="legend-item"><div class="dot" style="background:var(--cyan)"></div> Уникальное (UNIQUE)</div>
+  <div class="legend-item"><div class="dot" style="background:var(--teal)"></div> Индекс (IDX)</div>
+  <div class="legend-item"><div class="dot" style="background:var(--orange)"></div> NULLable</div>
+</div>
+
+<div class="module module-accounts">
+  <div class="module-hdr">👤 accounts <span class="badge badge-blue">3 таблицы</span></div>
+  <div class="grid">
+    <div class="card">
+      <div class="card-hdr" style="color:var(--blue)"><span class="pk">🔑</span> accounts_user</div>
+      <div class="card-body">
+        <div class="field"><span class="pk">PK</span><span class="name">id</span><span class="type">BIGSERIAL</span></div>
+        <div class="field"><span class="unq">UNQ</span><span class="name">email</span><span class="type">EMAILFIELD</span></div>
+        <div class="field"><span class="name">username</span><span class="type">VARCHAR(150)</span><span class="nul">NULL</span></div>
+        <div class="field"><span class="name">password</span><span class="type">VARCHAR(128)</span></div>
+        <div class="field"><span class="name">phone</span><span class="type">VARCHAR(17)</span><span class="nul">NULL</span></div>
+        <div class="field"><span class="name">role</span><span class="type">VARCHAR(10)</span></div>
+        <div class="field"><span class="idx">IDX</span><span class="name">is_active</span><span class="type">BOOLEAN</span></div>
+        <div class="field"><span class="idx">IDX</span><span class="name">date_joined</span><span class="type">TIMESTAMP</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-hdr" style="color:var(--blue)"><span class="pk">🔑</span> accounts_clientprofile</div>
+      <div class="card-body">
+        <div class="field"><span class="pk">PK</span><span class="name">id</span><span class="type">BIGSERIAL</span></div>
+        <div class="field"><span class="fk">FK→user</span><span class="name">user_id</span><span class="type">BIGINT</span><span class="unq">UNQ</span></div>
+        <div class="field"><span class="name">company_name</span><span class="type">VARCHAR(255)</span><span class="nul">NULL</span></div>
+        <div class="field"><span class="name">inn</span><span class="type">VARCHAR(12)</span></div>
+        <div class="field"><span class="idx">IDX</span><span class="name">onec_ref_key</span><span class="type">UUID</span><span class="nul">NULL</span></div>
+        <div class="field"><span class="idx">IDX</span><span class="name">is_active_client</span><span class="type">BOOLEAN</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-hdr" style="color:var(--blue)"><span class="pk">🔑</span> accounts_managerprofile</div>
+      <div class="card-body">
+        <div class="field"><span class="pk">PK</span><span class="name">id</span><span class="type">BIGSERIAL</span></div>
+        <div class="field"><span class="fk">FK→user</span><span class="name">user_id</span><span class="type">BIGINT</span><span class="unq">UNQ</span></div>
+        <div class="field"><span class="name">department</span><span class="type">VARCHAR(100)</span><span class="nul">NULL</span></div>
+        <div class="field"><span class="name">can_manage_orders</span><span class="type">BOOLEAN</span></div>
+        <div class="field"><span class="name">can_manage_catalog</span><span class="type">BOOLEAN</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="module module-catalog">
+  <div class="module-hdr">🛍️ catalog <span class="badge badge-green">5 таблиц</span></div>
+  <div class="grid">
+    <div class="card">
+      <div class="card-hdr" style="color:var(--green)"><span class="pk">🔑</span> catalog_category</div>
+      <div class="card-body">
+        <div class="field"><span class="pk">PK</span><span class="name">id</span><span class="type">BIGSERIAL</span></div>
+        <div class="field"><span class="unq">UNQ</span><span class="name">slug</span><span class="type">VARCHAR(200)</span></div>
+        <div class="field"><span class="fk">FK→self</span><span class="name">parent_id</span><span class="type">BIGINT</span><span class="nul">NULL</span></div>
+        <div class="field"><span class="idx">IDX</span><span class="name">is_active</span><span class="type">BOOLEAN</span></div>
+        <div class="field"><span class="idx">IDX</span><span class="name">order</span><span class="type">POSINT</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-hdr" style="color:var(--green)"><span class="pk">🔑</span> catalog_product</div>
+      <div class="card-body">
+        <div class="field"><span class="pk">PK</span><span class="name">id</span><span class="type">BIGSERIAL</span></div>
+        <div class="field"><span class="unq">UNQ</span><span class="name">slug</span><span class="type">VARCHAR(500)</span></div>
+        <div class="field"><span class="unq">UNQ</span><span class="name">article</span><span class="type">VARCHAR(100)</span></div>
+        <div class="field"><span class="unq">UNQ</span><span class="name">onec_ref_key</span><span class="type">UUID</span></div>
+        <div class="field"><span class="name">status</span><span class="type">VARCHAR(20)</span></div>
+        <div class="field"><span class="idx">IDX</span><span class="name">is_active</span><span class="type">BOOLEAN</span></div>
+        <div class="field"><span class="idx">IDX</span><span class="name">created_at</span><span class="type">TIMESTAMP</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-hdr" style="color:var(--green)"><span class="pk">🔑</span> catalog_productimage</div>
+      <div class="card-body">
+        <div class="field"><span class="pk">PK</span><span class="name">id</span><span class="type">BIGSERIAL</span></div>
+        <div class="field"><span class="fk">FK→product</span><span class="name">product_id</span><span class="type">BIGINT</span></div>
+        <div class="field"><span class="name">image</span><span class="type">IMAGEFIELD</span></div>
+        <div class="field"><span class="idx">IDX</span><span class="name">is_main</span><span class="type">BOOLEAN</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-hdr" style="color:var(--green)"><span class="pk">🔑</span> catalog_price</div>
+      <div class="card-body">
+        <div class="field"><span class="pk">PK</span><span class="name">id</span><span class="type">BIGSERIAL</span></div>
+        <div class="field"><span class="fk">FK→product</span><span class="name">product_id</span><span class="type">BIGINT</span></div>
+        <div class="field"><span class="name">value</span><span class="type">DECIMAL(12,2)</span></div>
+        <div class="field"><span class="name">price_type</span><span class="type">VARCHAR(50)</span></div>
+        <div class="field"><span class="idx">IDX</span><span class="name">is_active</span><span class="type">BOOLEAN</span></div>
+        <div class="field"><span class="idx">IDX</span><span class="name">valid_from</span><span class="type">TIMESTAMP</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-hdr" style="color:var(--green)"><span class="pk">🔑</span> catalog_stock</div>
+      <div class="card-body">
+        <div class="field"><span class="pk">PK</span><span class="name">id</span><span class="type">BIGSERIAL</span></div>
+        <div class="field"><span class="fk">FK→product</span><span class="name">product_id</span><span class="type">BIGINT</span></div>
+        <div class="field"><span class="unq">UNQ</span><span class="name">warehouse</span><span class="type">VARCHAR(100)</span></div>
+        <div class="field"><span class="name">quantity</span><span class="type">DECIMAL(10,3)</span></div>
+        <div class="field"><span class="name">reserved_quantity</span><span class="type">DECIMAL(10,3)</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="module module-orders">
+  <div class="module-hdr">📦 orders <span class="badge badge-orange">4 таблицы</span></div>
+  <div class="grid">
+    <div class="card">
+      <div class="card-hdr" style="color:var(--orange)"><span class="pk">🔑</span> orders_cart</div>
+      <div class="card-body">
+        <div class="field"><span class="pk">PK</span><span class="name">id</span><span class="type">BIGSERIAL</span></div>
+        <div class="field"><span class="fk">FK→user</span><span class="name">user_id</span><span class="type">BIGINT</span></div>
+        <div class="field"><span class="name">session_key</span><span class="type">VARCHAR(40)</span><span class="nul">NULL</span></div>
+        <div class="field"><span class="idx">IDX</span><span class="name">is_active</span><span class="type">BOOLEAN</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-hdr" style="color:var(--orange)"><span class="pk">🔑</span> orders_cartitem</div>
+      <div class="card-body">
+        <div class="field"><span class="pk">PK</span><span class="name">id</span><span class="type">BIGSERIAL</span></div>
+        <div class="field"><span class="fk">FK→cart</span><span class="name">cart_id</span><span class="type">BIGINT</span></div>
+        <div class="field"><span class="fk">FK→product</span><span class="name">product_id</span><span class="type">BIGINT</span></div>
+        <div class="field"><span class="unq">UNQ</span><span class="name">cart_id+product_id</span><span class="type">UNIQUE</span></div>
+        <div class="field"><span class="name">quantity</span><span class="type">POSINT</span></div>
+        <div class="field"><span class="name">price</span><span class="type">DECIMAL(12,2)</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-hdr" style="color:var(--orange)"><span class="pk">🔑</span> orders_order</div>
+      <div class="card-body">
+        <div class="field"><span class="pk">PK</span><span class="name">id</span><span class="type">BIGSERIAL</span></div>
+        <div class="field"><span class="unq">UNQ</span><span class="name">order_number</span><span class="type">VARCHAR(20)</span></div>
+        <div class="field"><span class="fk">FK→user</span><span class="name">user_id</span><span class="type">BIGINT</span></div>
+        <div class="field"><span class="name">status</span><span class="type">VARCHAR(20)</span></div>
+        <div class="field"><span class="name">payment_status</span><span class="type">VARCHAR(20)</span></div>
+        <div class="field"><span class="name">total_amount</span><span class="type">DECIMAL(12,2)</span></div>
+        <div class="field"><span class="name">final_amount</span><span class="type">DECIMAL(12,2)</span></div>
+        <div class="field"><span class="idx">IDX</span><span class="name">created_at</span><span class="type">TIMESTAMP</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-hdr" style="color:var(--orange)"><span class="pk">🔑</span> orders_orderitem</div>
+      <div class="card-body">
+        <div class="field"><span class="pk">PK</span><span class="name">id</span><span class="type">BIGSERIAL</span></div>
+        <div class="field"><span class="fk">FK→order</span><span class="name">order_id</span><span class="type">BIGINT</span></div>
+        <div class="field"><span class="fk">FK→product</span><span class="name">product_id</span><span class="type">BIGINT</span></div>
+        <div class="field"><span class="name">quantity</span><span class="type">POSINT</span></div>
+        <div class="field"><span class="name">price</span><span class="type">DECIMAL(12,2)</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-hdr" style="color:var(--orange)"><span class="pk">🔑</span> orders_orderstatushistory</div>
+      <div class="card-body">
+        <div class="field"><span class="pk">PK</span><span class="name">id</span><span class="type">BIGSERIAL</span></div>
+        <div class="field"><span class="fk">FK→order</span><span class="name">order_id</span><span class="type">BIGINT</span></div>
+        <div class="field"><span class="name">old_status</span><span class="type">VARCHAR(20)</span><span class="nul">NULL</span></div>
+        <div class="field"><span class="name">new_status</span><span class="type">VARCHAR(20)</span></div>
+        <div class="field"><span class="fk">FK→user</span><span class="name">changed_by_id</span><span class="type">BIGINT</span><span class="nul">NULL</span></div>
+        <div class="field"><span class="idx">IDX</span><span class="name">changed_at</span><span class="type">TIMESTAMP</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="conn-section">
+  <div class="conn-hdr">🔗 Связи между таблицами</div>
+  <div class="conn-grid">
+    <div class="conn"><span class="tl o2o">1:1</span><span class="t">accounts_user → accounts_clientprofile</span></div>
+    <div class="conn"><span class="tl o2o">1:1</span><span class="t">accounts_user → accounts_managerprofile</span></div>
+    <div class="conn"><span class="tl o2m">1:N</span><span class="t">accounts_user → orders_order</span></div>
+    <div class="conn"><span class="tl o2m">1:N</span><span class="t">accounts_user → orders_cart</span></div>
+    <div class="conn"><span class="tl o2m">1:N</span><span class="t">accounts_user → orders_orderstatushistory</span><span class="v">(changed_by)</span></div>
+    <div class="conn"><span class="tl o2m">1:N</span><span class="t">catalog_category → catalog_category</span><span class="v">(parent)</span></div>
+    <div class="conn"><span class="tl m2m">M:N</span><span class="t">catalog_category ↔ catalog_product</span><span class="v">(catalog_product_categories)</span></div>
+    <div class="conn"><span class="tl o2m">1:N</span><span class="t">catalog_product → catalog_productimage</span></div>
+    <div class="conn"><span class="tl o2m">1:N</span><span class="t">catalog_product → catalog_price</span></div>
+    <div class="conn"><span class="tl o2m">1:N</span><span class="t">catalog_product → catalog_stock</span></div>
+    <div class="conn"><span class="tl o2m">1:N</span><span class="t">orders_cart → orders_cartitem</span></div>
+    <div class="conn"><span class="tl o2m">1:N</span><span class="t">orders_order → orders_orderitem</span></div>
+    <div class="conn"><span class="tl o2m">1:N</span><span class="t">orders_order → orders_orderstatushistory</span></div>
+  </div>
+</div>
+
+<div class="stat-section">
+  <div class="stat-hdr">📋 Статусы и справочники</div>
+  <div class="stat-grid">
+    <div class="stat-group"><h4>accounts_user.role</h4><div class="stat-row"><span class="code">client</span><span class="label">Клиент</span></div><div class="stat-row"><span class="code">manager</span><span class="label">Менеджер</span></div><div class="stat-row"><span class="code">admin</span><span class="label">Администратор</span></div></div>
+    <div class="stat-group"><h4>catalog_product.status</h4><div class="stat-row"><span class="code">available</span><span class="label">В наличии</span></div><div class="stat-row"><span class="code">limited</span><span class="label">Ограниченное кол-во</span></div><div class="stat-row"><span class="code">out_of_stock</span><span class="label">Нет в наличии</span></div><div class="stat-row"><span class="code">discontinued</span><span class="label">Снят с производства</span></div></div>
+    <div class="stat-group"><h4>catalog_price.price_type</h4><div class="stat-row"><span class="code">retail</span><span class="label">Розничная</span></div><div class="stat-row"><span class="code">wholesale</span><span class="label">Оптовая</span></div><div class="stat-row"><span class="code">special</span><span class="label">Специальная</span></div><div class="stat-row"><span class="code">promo</span><span class="label">Акционная</span></div></div>
+    <div class="stat-group"><h4>orders_order.status</h4><div class="stat-row"><span class="code">new</span><span class="label">Новый</span></div><div class="stat-row"><span class="code">processing</span><span class="label">В обработке</span></div><div class="stat-row"><span class="code">confirmed</span><span class="label">Подтверждён</span></div><div class="stat-row"><span class="code">assembling</span><span class="label">Комплектуется</span></div><div class="stat-row"><span class="code">shipped</span><span class="label">Отгружен</span></div><div class="stat-row"><span class="code">delivered</span><span class="label">Доставлен</span></div><div class="stat-row"><span class="code">cancelled</span><span class="label">Отменён</span></div><div class="stat-row"><span class="code">returned</span><span class="label">Возвращён</span></div></div>
+    <div class="stat-group"><h4>orders_order.payment_status</h4><div class="stat-row"><span class="code">pending</span><span class="label">Ожидает оплаты</span></div><div class="stat-row"><span class="code">partial</span><span class="label">Частично оплачен</span></div><div class="stat-row"><span class="code">paid</span><span class="label">Оплачен</span></div><div class="stat-row"><span class="code">refunded</span><span class="label">Возврат</span></div><div class="stat-row"><span class="code">failed</span><span class="label">Ошибка оплаты</span></div></div>
+    <div class="stat-group"><h4>orders_order.payment_method</h4><div class="stat-row"><span class="code">cash</span><span class="label">Наличные</span></div><div class="stat-row"><span class="code">card</span><span class="label">Банковская карта</span></div><div class="stat-row"><span class="code">transfer</span><span class="label">Банковский перевод</span></div><div class="stat-row"><span class="code">online</span><span class="label">Онлайн-оплата</span></div></div>
+    <div class="stat-group"><h4>onec_sync_status</h4><div class="stat-row"><span class="code">not_linked</span><span class="label">Не привязан к 1С</span></div><div class="stat-row"><span class="code">pending</span><span class="label">Ожидает синхронизации</span></div><div class="stat-row"><span class="code">synced</span><span class="label">Синхронизирован</span></div><div class="stat-row"><span class="code">failed</span><span class="label">Ошибка синхронизации</span></div><div class="stat-row"><span class="code">not_needed</span><span class="label">Синхронизация не нужна</span></div></div>
+  </div>
+</div>
+</body>
+</html>
