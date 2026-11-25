@@ -13,15 +13,15 @@ class UserQuerySet(models.QuerySet):
 
     def clients(self):
         """Только клиенты."""
-        return self.filter(role=User.Role.CLIENT)
+        return self.filter(role__name='Клиент')
 
     def managers(self):
         """Только менеджеры."""
-        return self.filter(role=User.Role.MANAGER)
+        return self.filter(role__name='Менеджер')
 
     def administrators(self):
         """Только администраторы."""
-        return self.filter(role=User.Role.ADMIN)
+        return self.filter(role__name='Администратор')
 
     def staff(self):
         """Пользователи с доступом в админку."""
@@ -37,7 +37,7 @@ class UserQuerySet(models.QuerySet):
 
     def with_profiles(self):
         """Ждём связанные профили одним запросом."""
-        return self.select_related('client_profile', 'manager_profile')
+        return self.select_related('client_profile', 'manager_profile', 'role')
 
     def search(self, query):
         """Поиск по email, ФИО и телефону."""
@@ -74,22 +74,82 @@ class UserManager(BaseUserManager.from_queryset(UserQuerySet)):
         return user
 
     def create_user(self, email, password=None, **extra_fields):
-        """Создание обычного пользователя (по умолчанию — клиент)."""
-        extra_fields.setdefault('role', User.Role.CLIENT)
+        """Создание обычного пользователя (по умолчанию — роль «Клиент»)."""
+        if 'role' not in extra_fields:
+            extra_fields['role'] = Role.objects.get(name='Клиент')
         extra_fields['is_staff'] = False
         extra_fields['is_superuser'] = False
         return self._create_user(email, password, **extra_fields)
 
     def create_superuser(self, email, password=None, **extra_fields):
         """Создание администратора."""
-        extra_fields.setdefault('role', User.Role.ADMIN)
-
-        if extra_fields.get('role') != User.Role.ADMIN:
-            raise ValueError(
-                _('Суперпользователь должен иметь роль «Администратор»')
-            )
+        if 'role' not in extra_fields:
+            extra_fields['role'] = Role.objects.get(name='Администратор')
 
         return self._create_user(email, password, **extra_fields)
+
+
+class Role(models.Model):
+    """
+    Справочник ролей пользователей.
+    """
+
+    name = models.CharField(
+        _('Название роли'),
+        max_length=50,
+        unique=True,
+        help_text=_('Уникальное название роли')
+    )
+
+    class Meta:
+        verbose_name = _('Роль')
+        verbose_name_plural = _('Роли')
+        ordering = ['name']
+
+    def __str__(self):
+        return self.name
+
+
+class Department(models.Model):
+    """
+    Справочник отделов компании.
+    """
+
+    name = models.CharField(
+        _('Название отдела'),
+        max_length=100,
+        unique=True,
+        help_text=_('Уникальное название отдела')
+    )
+
+    class Meta:
+        verbose_name = _('Отдел')
+        verbose_name_plural = _('Отделы')
+        ordering = ['name']
+
+    def __str__(self):
+        return self.name
+
+
+class Position(models.Model):
+    """
+    Справочник должностей.
+    """
+
+    name = models.CharField(
+        _('Название должности'),
+        max_length=100,
+        unique=True,
+        help_text=_('Уникальное название должности')
+    )
+
+    class Meta:
+        verbose_name = _('Должность')
+        verbose_name_plural = _('Должности')
+        ordering = ['name']
+
+    def __str__(self):
+        return self.name
 
 
 class User(AbstractUser):
@@ -99,18 +159,12 @@ class User(AbstractUser):
     """
     
     objects = UserManager()
-    
-    class Role(models.TextChoices):
-        CLIENT = 'client', _('Клиент')
-        MANAGER = 'manager', _('Менеджер')
-        ADMIN = 'admin', _('Администратор')
-    
-    # Основные поля
-    role = models.CharField(
-        _('Роль'),
-        max_length=10,
-        choices=Role.choices,
-        default=Role.CLIENT,
+
+    role = models.ForeignKey(
+        Role,
+        on_delete=models.PROTECT,
+        related_name='users',
+        verbose_name=_('Роль'),
         help_text=_('Роль пользователя в системе')
     )
     
@@ -142,25 +196,25 @@ class User(AbstractUser):
     # Методы для проверки ролей
     @property
     def is_client(self):
-        return self.role == self.Role.CLIENT
+        return self.role.name == 'Клиент'
     
     @property
     def is_manager(self):
-        return self.role == self.Role.MANAGER
+        return self.role.name == 'Менеджер'
     
     @property
     def is_admin(self):
-        return self.role == self.Role.ADMIN
+        return self.role.name == 'Администратор'
     
     def save(self, *args, **kwargs):
         # При создании администратора устанавливаем соответствующие флаги
-        if self.role == self.Role.ADMIN:
+        if self.role_id and self.role.name == 'Администратор':
             self.is_staff = True
             self.is_superuser = True
-        elif self.role == self.Role.MANAGER:
+        elif self.role_id and self.role.name == 'Менеджер':
             self.is_staff = True
             self.is_superuser = False
-        else:  # CLIENT
+        else:
             self.is_staff = False
             self.is_superuser = False
         
@@ -181,7 +235,7 @@ class User(AbstractUser):
         ]
     
     def __str__(self):
-        return f"{self.get_full_name() or self.email} ({self.get_role_display()})"
+        return f"{self.get_full_name() or self.email} ({self.role.name})"
 
 
 class ClientProfileQuerySet(models.QuerySet):
@@ -390,7 +444,7 @@ class ManagerProfileQuerySet(models.QuerySet):
 
     def with_user(self):
         """Загружает пользователя одним запросом."""
-        return self.select_related('user')
+        return self.select_related('user', 'department', 'position')
 
     def search(self, query):
         """Поиск по отделу, должности и телефону."""
@@ -399,8 +453,8 @@ class ManagerProfileQuerySet(models.QuerySet):
             return self.none()
 
         return self.filter(
-            Q(department__icontains=query)
-            | Q(position__icontains=query)
+            Q(department__name__icontains=query)
+            | Q(position__name__icontains=query)
             | Q(work_phone__icontains=query)
             | Q(user__email__icontains=query)
         )
@@ -421,17 +475,23 @@ class ManagerProfile(models.Model):
         help_text=_('Связанный пользователь-менеджер')
     )
     
-    department = models.CharField(
-        _('Отдел'),
-        max_length=100,
+    department = models.ForeignKey(
+        Department,
+        on_delete=models.PROTECT,
+        null=True,
         blank=True,
+        related_name='managers',
+        verbose_name=_('Отдел'),
         help_text=_('Отдел, в котором работает менеджер')
     )
     
-    position = models.CharField(
-        _('Должность'),
-        max_length=100,
+    position = models.ForeignKey(
+        Position,
+        on_delete=models.PROTECT,
+        null=True,
         blank=True,
+        related_name='holders',
+        verbose_name=_('Должность'),
         help_text=_('Должность менеджера')
     )
     
@@ -502,3 +562,35 @@ class ManagerProfile(models.Model):
         if self.can_manage_clients:
             permissions.append('Управление клиентами')
         return permissions
+
+
+# Сигналы для автоматического создания профилей
+from django.db.models.signals import post_save
+from django.dispatch import receiver
+
+
+@receiver(post_save, sender=User)
+def create_user_profile(sender, instance, created, **kwargs):
+    """
+    Автоматически создаем соответствующий профиль при создании пользователя.
+    """
+    if created:
+        if instance.is_client:
+            ClientProfile.objects.get_or_create(user=instance)
+        elif instance.is_manager:
+            ManagerProfile.objects.get_or_create(user=instance)
+
+
+@receiver(post_save, sender=User)
+def save_user_profile(sender, instance, **kwargs):
+    """
+    Автоматически сохраняем связанный профиль.
+    """
+    try:
+        if instance.is_client:
+            instance.client_profile.save()
+        elif instance.is_manager:
+            instance.manager_profile.save()
+    except (ClientProfile.DoesNotExist, ManagerProfile.DoesNotExist):
+        # Профиль еще не создан, будет создан при следующем сохранении
+        pass
