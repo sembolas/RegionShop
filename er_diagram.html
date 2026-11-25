@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>RegionShop ER-диаграмма</title>
+<style>
+body {
+  margin: 0;
+  padding: 40px;
+  background: #ffffff;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+}
+canvas {
+  display: block;
+}
+</style>
+</head>
+<body>
+<canvas id="diagram" width="1600" height="2200"></canvas>
+<script>
+const canvas = document.getElementById('diagram');
+const ctx = canvas.getContext('2d');
+
+const COLORS = {
+  bg: '#ffffff',
+  accounts: '#3b82f6',
+  catalog: '#10b981',
+  orders: '#f59e0b',
+  text: '#1f2937',
+  textDim: '#6b7280',
+  pk: '#eab308',
+  fk: '#8b5cf6',
+  unq: '#06b6d4',
+  idx: '#14b8a6',
+  null: '#f59e0b',
+  line: '#d1d5db',
+  lineStrong: '#9ca3af',
+  white: '#ffffff',
+  shadow: 'rgba(0,0,0,0.08)',
+};
+
+const tables = [
+  // Accounts module (top)
+  {
+    id: 'accounts_role',
+    x: 150, y: 80,
+    color: COLORS.accounts,
+    fields: [
+      { name: 'id', type: 'BIGSERIAL', pk: true },
+      { name: 'name', type: 'VARCHAR(50)', unq: true },
+    ]
+  },
+  {
+    id: 'accounts_user',
+    x: 500, y: 80,
+    color: COLORS.accounts,
+    fields: [
+      { name: 'id', type: 'BIGSERIAL', pk: true },
+      { name: 'email', type: 'EMAILFIELD', unq: true },
+      { name: 'username', type: 'VARCHAR(150)', null: true },
+      { name: 'password', type: 'VARCHAR(128)' },
+      { name: 'phone', type: 'VARCHAR(17)', null: true },
+      { name: 'role_id', type: 'BIGINT', fk: true, idx: true },
+      { name: 'is_active', type: 'BOOLEAN', idx: true },
+      { name: 'date_joined', type: 'TIMESTAMP', idx: true },
+    ]
+  },
+  {
+    id: 'accounts_clientprofile',
+    x: 150, y: 300,
+    color: COLORS.accounts,
+    fields: [
+      { name: 'id', type: 'BIGSERIAL', pk: true },
+      { name: 'user_id', type: 'BIGINT', fk: true, unq: true },
+      { name: 'company_name', type: 'VARCHAR(255)', null: true },
+      { name: 'inn', type: 'VARCHAR(12)' },
+      { name: 'onec_ref_key', type: 'UUID', null: true, idx: true },
+      { name: 'is_active_client', type: 'BOOLEAN', idx: true },
+    ]
+  },
+  {
+    id: 'accounts_managerprofile',
+    x: 500, y: 300,
+    color: COLORS.accounts,
+    fields: [
+      { name: 'id', type: 'BIGSERIAL', pk: true },
+      { name: 'user_id', type: 'BIGINT', fk: true, unq: true },
+      { name: 'department_id', type: 'BIGINT', fk: true, null: true },
+      { name: 'position_id', type: 'BIGINT', fk: true, null: true },
+      { name: 'work_phone', type: 'VARCHAR(17)', null: true },
+      { name: 'can_manage_orders', type: 'BOOLEAN' },
+    ]
+  },
+  {
+    id: 'accounts_department',
+    x: 850, y: 300,
+    color: COLORS.accounts,
+    fields: [
+      { name: 'id', type: 'BIGSERIAL', pk: true },
+      { name: 'name', type: 'VARCHAR(100)', unq: true },
+    ]
+  },
+  {
+    id: 'accounts_position',
+    x: 1150, y: 300,
+    color: COLORS.accounts,
+    fields: [
+      { name: 'id', type: 'BIGSERIAL', pk: true },
+      { name: 'name', type: 'VARCHAR(100)', unq: true },
+    ]
+  },
+
+  // Catalog module (middle)
+  {
+    id: 'catalog_category',
+    x: 150, y: 520,
+    color: COLORS.catalog,
+    fields: [
+      { name: 'id', type: 'BIGSERIAL', pk: true },
+      { name: 'slug', type: 'VARCHAR(200)', unq: true },
+      { name: 'parent_id', type: 'BIGINT', fk: true, null: true },
+      { name: 'is_active', type: 'BOOLEAN', idx: true },
+      { name: 'order', type: 'POSINT', idx: true },
+    ]
+  },
+  {
+    id: 'catalog_product',
+    x: 500, y: 520,
+    color: COLORS.catalog,
+    fields: [
+      { name: 'id', type: 'BIGSERIAL', pk: true },
+      { name: 'slug', type: 'VARCHAR(500)', unq: true },
+      { name: 'article', type: 'VARCHAR(100)', unq: true },
+      { name: 'onec_ref_key', type: 'UUID', unq: true },
+      { name: 'status', type: 'VARCHAR(20)' },
+      { name: 'is_active', type: 'BOOLEAN', idx: true },
+      { name: 'created_at', type: 'TIMESTAMP', idx: true },
+    ]
+  },
+  {
+    id: 'catalog_productimage',
+    x: 850, y: 520,
+    color: COLORS.catalog,
+    fields: [
+      { name: 'id', type: 'BIGSERIAL', pk: true },
+      { name: 'product_id', type: 'BIGINT', fk: true },
+      { name: 'image', type: 'IMAGEFIELD' },
+      { name: 'is_main', type: 'BOOLEAN', idx: true },
+    ]
+  },
+  {
+    id: 'catalog_price',
+    x: 150, y: 720,
+    color: COLORS.catalog,
+    fields: [
+      { name: 'id', type: 'BIGSERIAL', pk: true },
+      { name: 'product_id', type: 'BIGINT', fk: true },
+      { name: 'value', type: 'DECIMAL(12,2)' },
+      { name: 'price_type', type: 'VARCHAR(50)' },
+      { name: 'is_active', type: 'BOOLEAN', idx: true },
+      { name: 'valid_from', type: 'TIMESTAMP', idx: true },
+    ]
+  },
+  {
+    id: 'catalog_stock',
+    x: 500, y: 720,
+    color: COLORS.catalog,
+    fields: [
+      { name: 'id', type: 'BIGSERIAL', pk: true },
+      { name: 'product_id', type: 'BIGINT', fk: true },
+      { name: 'warehouse', type: 'VARCHAR(100)', unq: true },
+      { name: 'quantity', type: 'DECIMAL(10,3)' },
+      { name: 'reserved_quantity', type: 'DECIMAL(10,3)' },
+    ]
+  },
+
+  // Orders module (bottom)
+  {
+    id: 'orders_cart',
+    x: 150, y: 920,
+    color: COLORS.orders,
+    fields: [
+      { name: 'id', type: 'BIGSERIAL', pk: true },
+      { name: 'user_id', type: 'BIGINT', fk: true },
+      { name: 'session_key', type: 'VARCHAR(40)', null: true },
+      { name: 'is_active', type: 'BOOLEAN', idx: true },
+    ]
+  },
+  {
+    id: 'orders_cartitem',
+    x: 500, y: 920,
+    color: COLORS.orders,
+    fields: [
+      { name: 'id', type: 'BIGSERIAL', pk: true },
+      { name: 'cart_id', type: 'BIGINT', fk: true },
+      { name: 'product_id', type: 'BIGINT', fk: true },
+      { name: 'quantity', type: 'POSINT' },
+      { name: 'price', type: 'DECIMAL(12,2)' },
+    ]
+  },
+  {
+    id: 'orders_order',
+    x: 850, y: 920,
+    color: COLORS.orders,
+    fields: [
+      { name: 'id', type: 'BIGSERIAL', pk: true },
+      { name: 'order_number', type: 'VARCHAR(20)', unq: true },
+      { name: 'user_id', type: 'BIGINT', fk: true },
+      { name: 'status', type: 'VARCHAR(20)' },
+      { name: 'payment_status', type: 'VARCHAR(20)' },
+      { name: 'total_amount', type: 'DECIMAL(12,2)' },
+      { name: 'final_amount', type: 'DECIMAL(12,2)' },
+      { name: 'created_at', type: 'TIMESTAMP', idx: true },
+    ]
+  },
+  {
+    id: 'orders_orderitem',
+    x: 150, y: 1120,
+    color: COLORS.orders,
+    fields: [
+      { name: 'id', type: 'BIGSERIAL', pk: true },
+      { name: 'order_id', type: 'BIGINT', fk: true },
+      { name: 'product_id', type: 'BIGINT', fk: true },
+      { name: 'quantity', type: 'POSINT' },
+      { name: 'price', type: 'DECIMAL(12,2)' },
+    ]
+  },
+  {
+    id: 'orders_orderstatushistory',
+    x: 500, y: 1120,
+    color: COLORS.orders,
+    fields: [
+      { name: 'id', type: 'BIGSERIAL', pk: true },
+      { name: 'order_id', type: 'BIGINT', fk: true },
+      { name: 'old_status', type: 'VARCHAR(20)', null: true },
+      { name: 'new_status', type: 'VARCHAR(20)' },
+      { name: 'changed_by_id', type: 'BIGINT', fk: true, null: true },
+      { name: 'changed_at', type: 'TIMESTAMP', idx: true },
+    ]
+  },
+];
+
+const connections = [
+  // Accounts connections
+  { from: 'accounts_role', to: 'accounts_user', type: '1:N', label: 'role_id' },
+  { from: 'accounts_user', to: 'accounts_clientprofile', type: '1:1', label: 'user_id' },
+  { from: 'accounts_user', to: 'accounts_managerprofile', type: '1:1', label: 'user_id' },
+  { from: 'accounts_department', to: 'accounts_managerprofile', type: '1:N', label: 'department_id' },
+  { from: 'accounts_position', to: 'accounts_managerprofile', type: '1:N', label: 'position_id' },
+
+  // Catalog connections
+  { from: 'catalog_category', to: 'catalog_product', type: 'M:N', label: 'categories' },
+  { from: 'catalog_category', to: 'catalog_category', type: '1:N', label: 'parent_id', self: true },
+  { from: 'catalog_product', to: 'catalog_productimage', type: '1:N', label: 'product_id' },
+  { from: 'catalog_product', to: 'catalog_price', type: '1:N', label: 'product_id' },
+  { from: 'catalog_product', to: 'catalog_stock', type: '1:N', label: 'product_id' },
+
+  // Orders connections
+  { from: 'accounts_user', to: 'orders_cart', type: '1:N', label: 'user_id' },
+  { from: 'orders_cart', to: 'orders_cartitem', type: '1:N', label: 'cart_id' },
+  { from: 'catalog_product', to: 'orders_cartitem', type: '1:N', label: 'product_id' },
+  { from: 'accounts_user', to: 'orders_order', type: '1:N', label: 'user_id' },
+  { from: 'orders_order', to: 'orders_orderitem', type: '1:N', label: 'order_id' },
+  { from: 'catalog_product', to: 'orders_orderitem', type: '1:N', label: 'product_id' },
+  { from: 'orders_order', to: 'orders_orderstatushistory', type: '1:N', label: 'order_id' },
+  { from: 'accounts_user', to: 'orders_orderstatushistory', type: '1:N', label: 'changed_by' },
+];
+
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+function drawTable(table) {
+  const width = 260;
+  const rowHeight = 26;
+  const headerHeight = 36;
+  const height = headerHeight + table.fields.length * rowHeight;
+  const x = table.x;
+  const y = table.y;
+
+  ctx.fillStyle = COLORS.shadow;
+  roundRect(x - 2, y - 2, width + 4, height + 4, 8);
+  ctx.fill();
+
+  ctx.fillStyle = COLORS.white;
+  roundRect(x, y, width, height, 6);
+  ctx.fill();
+
+  ctx.strokeStyle = COLORS.lineStrong;
+  ctx.lineWidth = 1.5;
+  roundRect(x, y, width, height, 6);
+  ctx.stroke();
+
+  ctx.fillStyle = table.color;
+  roundRect(x, y, width, headerHeight, 6);
+  ctx.fill();
+
+  ctx.fillStyle = COLORS.white;
+  ctx.font = 'bold 12px Segoe UI, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(table.id, x + width / 2, y + 22);
+
+  ctx.font = '11px Segoe UI, sans-serif';
+  ctx.textAlign = 'left';
+  table.fields.forEach((field, i) => {
+    const fy = y + headerHeight + i * rowHeight;
+
+    const iconX = x + 10;
+    if (field.pk) {
+      ctx.fillStyle = COLORS.pk;
+      ctx.font = 'bold 10px Segoe UI, sans-serif';
+      ctx.fillText('PK', iconX, fy + 16);
+    } else if (field.fk) {
+      ctx.fillStyle = COLORS.fk;
+      ctx.font = 'bold 10px Segoe UI, sans-serif';
+      ctx.fillText('FK', iconX, fy + 16);
+    }
+
+    const nameX = field.pk || field.fk ? iconX + 24 : x + 10;
+    ctx.fillStyle = COLORS.text;
+    ctx.font = 'bold 11px Segoe UI, sans-serif';
+    ctx.fillText(field.name, nameX, fy + 16);
+
+    const typeX = field.pk || field.fk ? nameX + ctx.measureText(field.name).width + 8 : x + 110;
+    ctx.fillStyle = COLORS.textDim;
+    ctx.font = '10px Consolas, monospace';
+    ctx.fillText(field.type, typeX, fy + 16);
+
+    let mx = typeX + ctx.measureText(field.type).width + 6;
+    if (field.unq) {
+      ctx.fillStyle = COLORS.unq;
+      ctx.font = 'bold 9px Segoe UI, sans-serif';
+      ctx.fillText('UNQ', mx, fy + 16);
+      mx += 28;
+    }
+    if (field.idx) {
+      ctx.fillStyle = COLORS.idx;
+      ctx.font = 'bold 9px Segoe UI, sans-serif';
+      ctx.fillText('IDX', mx, fy + 16);
+      mx += 28;
+    }
+    if (field.null) {
+      ctx.fillStyle = COLORS.null;
+      ctx.font = 'bold 9px Segoe UI, sans-serif';
+      ctx.fillText('NULL', mx, fy + 16);
+    }
+  });
+
+  table._y = y;
+  table._h = height;
+  table._x = x;
+  table._w = width;
+}
+
+function drawConnection(conn) {
+  const fromTable = tables.find(t => t.id === conn.from);
+  const toTable = tables.find(t => t.id === conn.to);
+
+  if (!fromTable || !toTable) return;
+
+  let x1, y1, x2, y2;
+
+  if (conn.self) {
+    x1 = fromTable.x + fromTable._w;
+    y1 = fromTable._y + fromTable._h / 2;
+    x2 = fromTable.x + fromTable._w + 60;
+    y2 = fromTable._y + fromTable._h / 2;
+    ctx.strokeStyle = COLORS.lineStrong;
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = COLORS.textDim;
+    ctx.font = '10px Segoe UI, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(conn.type, x2 + 4, y2 - 4);
+    ctx.fillText(conn.label, x2 + 4, y2 + 8);
+    return;
+  }
+
+  const fromCx = fromTable.x + fromTable._w / 2;
+  const fromCy = fromTable._y + fromTable._h / 2;
+  const toCx = toTable.x + toTable._w / 2;
+  const toCy = toTable._y + toTable._h / 2;
+
+  const dx = toCx - fromCx;
+  const dy = toCy - fromCy;
+
+  if (Math.abs(dx) > Math.abs(dy)) {
+    if (dx > 0) {
+      x1 = fromTable.x + fromTable._w;
+      y1 = fromCy;
+      x2 = toTable.x;
+      y2 = toCy;
+    } else {
+      x1 = fromTable.x;
+      y1 = fromCy;
+      x2 = toTable.x + toTable._w;
+      y2 = toCy;
+    }
+  } else {
+    if (dy > 0) {
+      x1 = fromCx;
+      y1 = fromTable._y + fromTable._h;
+      x2 = toCx;
+      y2 = toTable._y;
+    } else {
+      x1 = fromCx;
+      y1 = fromTable._y;
+      x2 = toCx;
+      y2 = toTable._y + toTable._h;
+    }
+  }
+
+  ctx.strokeStyle = COLORS.lineStrong;
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  const angle = Math.atan2(y2 - y1, x2 - x1);
+  const arrowLen = 8;
+  ctx.fillStyle = COLORS.lineStrong;
+  ctx.beginPath();
+  ctx.moveTo(x2, y2);
+  ctx.lineTo(x2 - arrowLen * Math.cos(angle - Math.PI / 6), y2 - arrowLen * Math.sin(angle - Math.PI / 6));
+  ctx.lineTo(x2 - arrowLen * Math.cos(angle + Math.PI / 6), y2 - arrowLen * Math.sin(angle + Math.PI / 6));
+  ctx.closePath();
+  ctx.fill();
+
+  const mx = (x1 + x2) / 2;
+  const my = (y1 + y2) / 2;
+  ctx.fillStyle = COLORS.white;
+  ctx.fillRect(mx - 20, my - 10, 40, 20);
+  ctx.strokeStyle = COLORS.lineStrong;
+  ctx.lineWidth = 1;
+  ctx.strokeRect(mx - 20, my - 10, 40, 20);
+
+  ctx.fillStyle = COLORS.text;
+  ctx.font = 'bold 10px Segoe UI, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(conn.type, mx, my - 2);
+  ctx.fillStyle = COLORS.textDim;
+  ctx.font = '9px Segoe UI, sans-serif';
+  ctx.fillText(conn.label, mx, my + 8);
+}
+
+// Draw
+ctx.fillStyle = COLORS.bg;
+ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+ctx.fillStyle = COLORS.text;
+ctx.font = 'bold 24px Segoe UI, sans-serif';
+ctx.textAlign = 'center';
+ctx.fillText('RegionShop — ER-диаграмма базы данных', canvas.width / 2, 40);
+
+ctx.fillStyle = COLORS.textDim;
+ctx.font = '14px Segoe UI, sans-serif';
+ctx.fillText('PostgreSQL 16  |  Django 5.0  |  15 таблиц', canvas.width / 2, 65);
+
+connections.forEach(conn => drawConnection(conn));
+tables.forEach(table => drawTable(table));
+
+const legendY = 1300;
+ctx.fillStyle = COLORS.text;
+ctx.font = 'bold 14px Segoe UI, sans-serif';
+ctx.textAlign = 'left';
+ctx.fillText('Легенда:', 50, legendY);
+
+const legendItems = [
+  { color: COLORS.pk, text: 'PK — Первичный ключ' },
+  { color: COLORS.fk, text: 'FK — Внешний ключ' },
+  { color: COLORS.unq, text: 'UNQ — Уникальное' },
+  { color: COLORS.idx, text: 'IDX — Индекс' },
+  { color: COLORS.null, text: 'NULL — NULLable' },
+  { color: COLORS.accounts, text: '👤 accounts' },
+  { color: COLORS.catalog, text: '🛍️ catalog' },
+  { color: COLORS.orders, text: '📦 orders' },
+];
+
+legendItems.forEach((item, i) => {
+  const lx = 50 + i * 200;
+  ctx.fillStyle = item.color;
+  ctx.font = 'bold 11px Segoe UI, sans-serif';
+  ctx.fillText(item.text, lx, legendY + 30);
+});
+
+canvas.toBlob(blob => {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'regionshop_er_diagram.png';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}, 'image/png');
+</script>
+</body>
+</html>
