@@ -33,7 +33,8 @@ django-debug-toolbar==4.3.0
 Pillow==13.0.0
 
 # Документация API
-drf-yasg==1.21.7
+# drf-yasg не работает на Python 3.12+ (зависит от удалённого pkg_resources)
+drf-spectacular==0.28.0
 
 # Разработка и тестирование
 pytest==8.0.2

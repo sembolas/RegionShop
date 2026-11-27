@@ -43,13 +43,14 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    
+
     # Third party apps
     'rest_framework',
     'rest_framework_simplejwt.token_blacklist',
     'corsheaders',
     'django_filters',
-    
+    'drf_spectacular',
+
     # Local apps
     'accounts',
     'catalog',
@@ -162,6 +163,32 @@ REST_FRAMEWORK = {
     ],
     'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
     'PAGE_SIZE': 20,
+    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+}
+
+# Spectacular settings (Swagger / OpenAPI 3)
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'RegionShop API',
+    'DESCRIPTION': 'API для автоматизации приёма и обработки заказов компании «Регион Инвест».',
+    'VERSION': '1.0.0',
+    'SERVE_INCLUDE_SCHEMA': False,
+    'SCHEMA_PATH_PREFIX': '/api/',
+    'SCHEMA_PATH_PREFIX_TRIM': True,
+    'PREPROCESSING_HOOKS': [
+        'drf_spectacular.hooks.preprocess_exclude_path_format',
+    ],
+    'AUTHENTICATION_WHITELIST': [
+        'rest_framework_simplejwt.authentication.JWTAuthentication',
+    ],
+    'AUTH_RESPONSE_WHITELIST': [
+        ('accounts.views.RegisterView', 201),
+        ('accounts.views.LoginView', 200),
+    ],
+    'TAGS': [
+        {'name': 'auth', 'description': 'Аутентификация и управление профилем'},
+        {'name': 'catalog', 'description': 'Каталог товаров и категорий'},
+        {'name': 'orders', 'description': 'Заказы и корзина'},
+    ],
 }
 
 # JWT settings

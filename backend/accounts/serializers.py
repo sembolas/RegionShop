@@ -11,6 +11,7 @@
 import re
 import uuid
 
+from drf_spectacular.utils import extend_schema_field
 from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -308,6 +309,7 @@ class UserSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = fields
 
+    @extend_schema_field(serializers.DictField(allow_null=True, required=False))
     def get_profile(self, obj):
         """Возвращает профиль, соответствующий роли пользователя."""
         if obj.is_client:

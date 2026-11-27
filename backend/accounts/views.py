@@ -12,6 +12,7 @@
 import logging
 
 from django.utils.translation import gettext_lazy as _
+from drf_spectacular.utils import extend_schema, OpenApiExample, OpenApiResponse
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -67,6 +68,12 @@ class RegisterView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
 
+    @extend_schema(
+        tags=['auth'],
+        summary='Регистрация клиента',
+        request=RegisterSerializer,
+        responses={201: UserSerializer},
+    )
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -82,6 +89,12 @@ class LoginView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
 
+    @extend_schema(
+        tags=['auth'],
+        summary='Вход в систему',
+        request=LoginSerializer,
+        responses={200: UserSerializer},
+    )
     def post(self, request):
         serializer = LoginSerializer(
             data=request.data, context={'request': request}
@@ -103,6 +116,12 @@ class LogoutView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(
+        tags=['auth'],
+        summary='Выход из системы',
+        request=None,
+        responses={205: None},
+    )
     def post(self, request):
         refresh_token = request.data.get('refresh')
 
@@ -135,9 +154,20 @@ class ProfileView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(
+        tags=['auth'],
+        summary='Данные текущего пользователя',
+        responses={200: UserSerializer},
+    )
     def get(self, request):
         return Response(UserSerializer(request.user).data)
 
+    @extend_schema(
+        tags=['auth'],
+        summary='Обновление профиля',
+        request=UserUpdateSerializer,
+        responses={200: UserSerializer},
+    )
     def patch(self, request):
         serializer = UserUpdateSerializer(
             request.user, data=request.data, partial=True

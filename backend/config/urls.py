@@ -9,8 +9,28 @@ from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
 
+from drf_spectacular.views import (
+    SpectacularAPIView,
+    SpectacularSwaggerView,
+)
+
 urlpatterns = [
     path('admin/', admin.site.urls),
+
+    # Документация API (только в DEBUG-режиме)
+    path('api/schema/', SpectacularAPIView.as_view(), name='schema'),
+]
+
+if settings.DEBUG:
+    urlpatterns += [
+        path(
+            'api/docs/',
+            SpectacularSwaggerView.as_view(url_name='schema'),
+            name='swagger-ui',
+        ),
+    ]
+
+urlpatterns += [
     path('api/auth/', include('accounts.urls')),
     path('api/catalog/', include('catalog.urls')),
     path('api/orders/', include('orders.urls')),

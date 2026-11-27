@@ -66,7 +66,7 @@ User с ролями# 📋 Задачи разработки для RegionShop
 | № | Задача | Файлы | Описание | Статус |
 |---|--------|-------|----------|---------|
 | 3.6 | Валидация данных | `backend/accounts/serializers.py` | Добавить валидацию для phone, inn, onec_ref_key | ✅ |
-| 3.7 | Документация API | - | Настроить drf-yasg или drf-spectacular для Swagger | ⬜ |
+| 3.7 | Документация API | - | Настроить drf-yasg или drf-spectacular для Swagger | ✅ |
 | 3.8 | Rate limiting | - | Добавить ограничение запросов для API | ⬜ |
 
 ## 🛍️ Этап 4: Backend - Каталог товаров
