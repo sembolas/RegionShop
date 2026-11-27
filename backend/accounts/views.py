@@ -26,6 +26,7 @@ from .serializers import (
     UserSerializer,
     UserUpdateSerializer,
 )
+from .throttles import LoginThrottle
 
 logger = logging.getLogger(__name__)
 
@@ -67,6 +68,7 @@ class RegisterView(APIView):
 
     permission_classes = [AllowAny]
     authentication_classes = []
+    throttle_classes = [LoginThrottle]
 
     @extend_schema(
         tags=['auth'],
@@ -88,6 +90,7 @@ class LoginView(APIView):
 
     permission_classes = [AllowAny]
     authentication_classes = []
+    throttle_classes = [LoginThrottle]
 
     @extend_schema(
         tags=['auth'],
