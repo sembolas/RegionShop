@@ -467,8 +467,13 @@ class RegisterSerializer(serializers.Serializer):
             phone=validated_data.get('phone', ''),
         )
 
-        # Профиль создаётся сигналом, но при отсутствии сигнала создаём сами
-        profile, _created = ClientProfile.objects.get_or_create(user=user)
+        # Профиль создаётся сигналом и кэшируется на пользователе.
+        # Берём именно этот экземпляр: если заполнять отдельный объект,
+        # сериализатор отдаст закэшированный профиль с пустыми полями.
+        profile = getattr(user, 'client_profile', None)
+        if profile is None:
+            profile = ClientProfile.objects.create(user=user)
+            user._state.fields_cache['client_profile'] = profile
 
         for field, value in profile_fields.items():
             setattr(profile, field, value)

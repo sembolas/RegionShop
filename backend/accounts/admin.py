@@ -2,7 +2,14 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.utils.translation import gettext_lazy as _
 
-from .models import User, ClientProfile, ManagerProfile
+from .models import (
+    ClientProfile,
+    Department,
+    ManagerProfile,
+    Position,
+    Role,
+    User,
+)
 
 
 class ClientProfileInline(admin.StackedInline):
@@ -57,12 +64,12 @@ class ManagerProfileInline(admin.StackedInline):
 
 class UserAdmin(BaseUserAdmin):
     """Админка для кастомной модели User"""
-    
+
     list_display = ('email', 'get_full_name', 'role', 'phone', 'is_active', 'date_joined')
     list_filter = ('role', 'is_active', 'is_staff', 'is_superuser', 'date_joined')
     search_fields = ('email', 'first_name', 'last_name', 'phone')
     ordering = ('-date_joined',)
-    
+
     fieldsets = (
         (None, {'fields': ('email', 'password')}),
         (_('Персональная информация'), {
@@ -76,16 +83,16 @@ class UserAdmin(BaseUserAdmin):
             'classes': ('collapse',),
         }),
     )
-    
+
     add_fieldsets = (
         (None, {
             'classes': ('wide',),
             'fields': ('email', 'password1', 'password2', 'role'),
         }),
     )
-    
+
     inlines = []
-    
+
     def get_inlines(self, request, obj=None):
         """Возвращаем соответствующие inline в зависимости от роли пользователя"""
         if obj:
@@ -94,7 +101,7 @@ class UserAdmin(BaseUserAdmin):
             elif obj.is_manager:
                 return [ManagerProfileInline]
         return []
-    
+
     def get_form(self, request, obj=None, **kwargs):
         """Кастомизируем форму в админке"""
         form = super().get_form(request, obj, **kwargs)
@@ -103,13 +110,13 @@ class UserAdmin(BaseUserAdmin):
             form.base_fields['role'].disabled = True
             form.base_fields['role'].help_text = _('Роль автоматически установлена как Администратор')
         return form
-    
+
     def save_model(self, request, obj, form, change):
         """Переопределяем сохранение модели"""
         if not change and not obj.username:
             obj.username = obj.email
         super().save_model(request, obj, form, change)
-    
+
     def get_full_name(self, obj):
         """Отображаем полное имя в списке"""
         return obj.get_full_name() or obj.email
@@ -120,13 +127,13 @@ class UserAdmin(BaseUserAdmin):
 @admin.register(ClientProfile)
 class ClientProfileAdmin(admin.ModelAdmin):
     """Админка для профилей клиентов"""
-    
+
     list_display = ('user', 'company_name', 'inn', 'is_linked_to_1c', 'is_active_client', 'created_at')
     list_filter = ('onec_sync_status', 'is_active_client', 'created_at')
     search_fields = ('user__email', 'company_name', 'inn', 'contact_person')
     raw_id_fields = ('user',)
     readonly_fields = ('created_at', 'updated_at', 'onec_synced_at')
-    
+
     fieldsets = (
         (None, {
             'fields': ('user', 'company_name', 'inn', 'kpp')
@@ -150,13 +157,13 @@ class ClientProfileAdmin(admin.ModelAdmin):
 @admin.register(ManagerProfile)
 class ManagerProfileAdmin(admin.ModelAdmin):
     """Админка для профилей менеджеров"""
-    
+
     list_display = ('user', 'department', 'position', 'work_phone', 'created_at')
     list_filter = ('department', 'can_manage_orders', 'can_manage_catalog', 'can_manage_clients')
     search_fields = ('user__email', 'department', 'position', 'work_phone')
     raw_id_fields = ('user',)
     readonly_fields = ('created_at', 'updated_at')
-    
+
     fieldsets = (
         (None, {
             'fields': ('user', 'department', 'position')
@@ -176,6 +183,30 @@ class ManagerProfileAdmin(admin.ModelAdmin):
             'classes': ('collapse',),
         }),
     )
+
+
+@admin.register(Role)
+class RoleAdmin(admin.ModelAdmin):
+    """Админка справочника ролей"""
+
+    list_display = ('name',)
+    search_fields = ('name',)
+
+
+@admin.register(Department)
+class DepartmentAdmin(admin.ModelAdmin):
+    """Админка справочника отделов"""
+
+    list_display = ('name',)
+    search_fields = ('name',)
+
+
+@admin.register(Position)
+class PositionAdmin(admin.ModelAdmin):
+    """Админка справочника должностей"""
+
+    list_display = ('name',)
+    search_fields = ('name',)
 
 
 # Регистрируем кастомную админку для User
