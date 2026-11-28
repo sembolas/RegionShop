@@ -41,6 +41,15 @@
   color: inherit;
 }
 
+.nav a.active {
+  font-weight: 600;
+  color: #1a56db;
+}
+
+.nav-auth {
+  gap: 16px;
+}
+
 .main {
   flex: 1;
   padding: 24px 16px;

@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import './App.css'
 
+import Navbar from './components/Navbar'
 import CatalogPage from './pages/CatalogPage'
 import CartPage from './pages/CartPage'
 import LoginPage from './pages/LoginPage'
@@ -10,22 +11,6 @@ import OrdersPage from './pages/OrdersPage'
 import ProfilePage from './pages/ProfilePage'
 
 // --- Базовый layout ---
-
-function Header() {
-  return (
-    <header className="header">
-      <div className="container header-inner">
-        <a href="/" className="logo">
-          RegionShop
-        </a>
-        <nav className="nav">
-          <a href="/catalog">Каталог</a>
-          <a href="/cart">Корзина</a>
-        </nav>
-      </div>
-    </header>
-  )
-}
 
 function Footer() {
   return (
@@ -43,7 +28,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <div className="app">
-        <Header />
+        <Navbar />
         <main className="container main">
           <Routes>
             <Route path="/" element={<Navigate to="/catalog" replace />} />
