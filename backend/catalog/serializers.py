@@ -12,6 +12,8 @@ CategoryQuerySet (total_stock, current_price_value, products_total),
 поэтому работают и с оптимизированными выборками, и с обычными объектами.
 """
 
+from decimal import Decimal
+
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
@@ -176,7 +178,7 @@ class ProductListSerializer(serializers.ModelSerializer):
     main_image = serializers.ImageField(read_only=True)
     current_price = serializers.SerializerMethodField()
     total_stock = serializers.SerializerMethodField()
-    is_available = serializers.BooleanField(read_only=True)
+    is_available = serializers.SerializerMethodField()
     status_display = serializers.CharField(
         source='get_status_display', read_only=True
     )
@@ -205,19 +207,37 @@ class ProductListSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(serializers.DecimalField(max_digits=12, decimal_places=2))
     def get_current_price(self, obj):
-        """Аннотация подзапроса приоритетнее отдельного запроса к Price."""
+        """
+        Аннотация подзапроса приоритетнее отдельного запроса к Price.
+
+        Значение отдаётся строкой с двумя знаками — так же, как PriceSerializer.value,
+        чтобы фронтенд не терял точность на float.
+        """
         annotated = getattr(obj, 'current_price_value', None)
-        if annotated is not None:
-            return annotated
-        return obj.current_price
+        value = annotated if annotated is not None else obj.current_price
+        return f'{Decimal(value):.2f}'
 
     @extend_schema_field(serializers.DecimalField(max_digits=12, decimal_places=3))
     def get_total_stock(self, obj):
         """Аннотация суммы остатков приоритетнее агрегата по связи."""
         annotated = getattr(obj, 'total_stock', None)
-        if annotated is not None:
-            return annotated
-        return obj.current_stock
+        value = annotated if annotated is not None else obj.current_stock
+        return f'{Decimal(value):.3f}'
+
+    @extend_schema_field(serializers.BooleanField)
+    def get_is_available(self, obj):
+        """
+        Доступность для заказа.
+
+        Считается по аннотации остатка: обращение к свойству модели
+        is_available выполнило бы отдельный агрегат на каждый товар.
+        """
+        annotated = getattr(obj, 'total_stock', None)
+        stock = annotated if annotated is not None else obj.current_stock
+        return obj.is_active and obj.status in (
+            Product.Status.AVAILABLE,
+            Product.Status.LIMITED,
+        ) and stock > 0
 
 
 class ProductDetailSerializer(ProductListSerializer):

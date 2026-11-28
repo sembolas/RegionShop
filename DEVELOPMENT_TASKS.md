@@ -76,9 +76,9 @@ User с ролями# 📋 Задачи разработки для RegionShop
 | № | Задача | Файлы | Описание | Статус |
 |---|--------|-------|----------|---------|
 | 4.1 | Сериализаторы каталога | `backend/catalog/serializers.py` | ProductSerializer, CategorySerializer, PriceSerializer | ✅ |
-| 4.2 | Views каталога | `backend/catalog/views.py` | ProductListView, ProductDetailView, CategoryListView | ⬜ |
+| 4.2 | Views каталога | `backend/catalog/views.py` | ProductListView, ProductDetailView, CategoryListView | ✅ |
 | 4.3 | Фильтрация и поиск | `backend/catalog/views.py` | Добавить фильтры по категории, цене, наличию | ⬜ |
-| 4.4 | URL маршруты каталога | `backend/catalog/urls.py` | `/api/products/`, `/api/products/{slug}/`, `/api/categories/` | ⬜ |
+| 4.4 | URL маршруты каталога | `backend/catalog/urls.py` | `/api/catalog/products/`, `/api/catalog/products/{slug}/`, `/api/catalog/categories/` | ✅ |
 | 4.5 | Базовая интеграция с 1С | `backend/catalog/sync.py` | Класс OneCClient для подключения к OData API 1С | ⬜ |
 
 ### 🟡 Средний приоритет
