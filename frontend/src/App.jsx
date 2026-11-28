@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import './App.css'
 
 import Navbar from './components/Navbar'
+import PrivateRoute from './components/PrivateRoute'
 import CatalogPage from './pages/CatalogPage'
 import CartPage from './pages/CartPage'
 import LoginPage from './pages/LoginPage'
@@ -36,9 +37,13 @@ export default function App() {
             <Route path="/cart" element={<CartPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
-            <Route path="/order/:id" element={<OrderPage />} />
-            <Route path="/orders" element={<OrdersPage />} />
-            <Route path="/profile" element={<ProfilePage />} />
+
+            {/* Защищенные маршруты — только для авторизованных */}
+            <Route element={<PrivateRoute />}>
+              <Route path="/order/:id" element={<OrderPage />} />
+              <Route path="/orders" element={<OrdersPage />} />
+              <Route path="/profile" element={<ProfilePage />} />
+            </Route>
           </Routes>
         </main>
         <Footer />
