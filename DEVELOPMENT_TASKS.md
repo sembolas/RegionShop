@@ -118,7 +118,7 @@ User с ролями# 📋 Задачи разработки для RegionShop
 | № | Задача | Файлы | Описание | Статус |
 |---|--------|-------|----------|---------|
 | 6.1 | Настройка Vite | `frontend/vite.config.js` | Конфигурация сборки, proxy для API (настраиваемый target через env var, алиасы, preview) | ✅ |
-| 6.2 | Основной App компонент | `frontend/src/App.jsx` | Настройка React Router, базовый layout | ⬜ |
+| 6.2 | Основной App компонент | `frontend/src/App.jsx` | Настройка React Router, базовый layout | ✅ |
 | 6.3 | Навигация | `frontend/src/components/Navbar.jsx` | Навигационная панель с ссылками | ⬜ |
 | 6.4 | Защищенные маршруты | `frontend/src/components/PrivateRoute.jsx` | Компонент для защиты маршрутов требующих авторизации | ⬜ |
 | 6.5 | Глобальные стили | `frontend/src/index.css` | CSS reset, базовые стили, переменные | ⬜ |
