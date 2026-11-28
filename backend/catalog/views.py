@@ -11,10 +11,12 @@
 """
 
 from django.db.models import Prefetch
+from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import extend_schema
-from rest_framework import generics
+from rest_framework import generics, filters
 from rest_framework.permissions import AllowAny
 
+from .filters import ProductFilter, ProductOrderingFilter
 from .models import Category, Price, Product, Stock
 from .serializers import (
     CategorySerializer,
@@ -26,7 +28,11 @@ from .serializers import (
 @extend_schema(tags=['Каталог'])
 class ProductListView(generics.ListAPIView):
     """
-    Список товаров каталога.
+    Список товаров каталога с фильтрацией, поиском и сортировкой.
+
+    Поддерживаемые параметры запроса описаны в ProductFilter
+    (category, min_price, max_price, in_stock, status, manufacturer,
+    featured), а также search и ordering.
 
     Выборка оптимизирована менеджером ProductQuerySet.with_related:
     цена и остаток приходят аннотациями, категории — одним prefetch,
@@ -35,6 +41,21 @@ class ProductListView(generics.ListAPIView):
 
     permission_classes = [AllowAny]
     serializer_class = ProductListSerializer
+    filter_backends = [
+        DjangoFilterBackend,
+        filters.SearchFilter,
+        ProductOrderingFilter,
+    ]
+    filterset_class = ProductFilter
+    search_fields = [
+        'name',
+        'article',
+        'description',
+        'short_description',
+        'manufacturer',
+    ]
+    ordering_fields = ['price', 'created_at', 'name', 'rating']
+    ordering = ['-created_at']
 
     def get_queryset(self):
         return Product.objects.active().with_related()
